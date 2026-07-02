@@ -151,6 +151,21 @@ class TestFields(TestCase):
         form = HostnameForm(form_params)
         self.assertFalse(form.is_valid())
 
+    @patch("django_recaptcha.fields.client.submit")
+    @override_settings(RECAPTCHA_VALIDATE_HOSTNAME=validate_hostname)
+    def test_validate_hostname_missing_from_response(self, mocked_submit):
+        mocked_submit.return_value = RecaptchaResponse(
+            is_valid=True,
+            extra_data={},
+        )
+        form_params = {"g-recaptcha-response": "PASSED"}
+
+        class HostnameForm(forms.Form):
+            captcha = fields.ReCaptchaField(widget=widgets.ReCaptchaBase())
+
+        form = HostnameForm(form_params)
+        self.assertFalse(form.is_valid())
+
 
 class TestWidgets(TestCase):
     @patch("django_recaptcha.widgets.uuid.UUID.hex", new_callable=PropertyMock)
@@ -227,6 +242,15 @@ class TestWidgets(TestCase):
             '<script src="https://www.recaptcha.net/recaptcha/api.js">' "</script>",
             html,
         )
+
+    @override_settings(RECAPTCHA_VALIDATE_HOSTNAME=validate_hostname)
+    def test_validate_hostname_not_rendered_in_html(self):
+        class DefaultCheckForm(forms.Form):
+            captcha = fields.ReCaptchaField()
+
+        form = DefaultCheckForm()
+        html = form.as_p()
+        self.assertNotIn("validate_hostname=", html)
 
     @patch("django_recaptcha.widgets.uuid.UUID.hex", new_callable=PropertyMock)
     def test_default_v2_invisible_html(self, mocked_uuid):
