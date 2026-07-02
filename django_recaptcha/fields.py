@@ -110,10 +110,24 @@ class ReCaptchaField(forms.CharField):
                 self.error_messages["captcha_invalid"], code="captcha_invalid"
             )
 
-        validate_hostname = self.widget.attrs.get("validate_hostname")
+        validate_hostname = getattr(self.widget, "validate_hostname", None)
         if validate_hostname:
             hostname = check_captcha.extra_data.get("hostname")
-            if not validate_hostname(hostname):
+            try:
+                hostname_is_valid = bool(validate_hostname(hostname))
+            except Exception:
+                logger.log(
+                    self.log_level_hostname,
+                    "ReCAPTCHA validation failed because hostname validator errored for hostname %s",
+                    hostname,
+                    exc_info=True,
+                )
+                raise CaptchaHostnameError(
+                    self.error_messages["captcha_invalid"],
+                    code="captcha_invalid",
+                )
+
+            if not hostname_is_valid:
                 logger.log(
                     self.log_level_hostname,
                     "ReCAPTCHA validation failed because hostname %s rejected" %
